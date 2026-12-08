@@ -2,13 +2,14 @@
 
 Sitio estático, público, gratuito y sin fines comerciales. Cada vez que alguien abre `/`
 aparece un capítulo del Tao Te King en castellano, elegido al azar entre los 81 con igual
-probabilidad. Cada capítulo tiene además una dirección fija: `/capitulo/1` … `/capitulo/81`.
+probabilidad. Cada capítulo tiene además una dirección fija: `/capitulo/1` … `/capitulo/81`,
+y `/capitulos` es el índice de los 81 con su primer verso.
 
 Sin base de datos, sin claves de API, sin dependencias, sin servicios pagos ni pedidos a
 terceros: las páginas no cargan fuentes, imágenes ni scripts externos.
 
-Un proyecto de InnerLigth Software. La línea aparece al pie de cada página y se define en
-la constante `PROYECTO` de `scripts/construir.mjs`.
+Un proyecto de InnerLight Software. La línea aparece al pie de cada página y se define en
+la constante `AUTORIA` de `scripts/construir.mjs`.
 
 ## Texto y licencia
 
@@ -54,17 +55,24 @@ src/estilo.css             estilos (se incrustan en cada página)
 src/sorteo.js              sorteo uniforme (crypto.getRandomValues con rechazo)
 src/app.js                 «Leer otro capítulo» y «Copiar enlace»
 scripts/construir.mjs      genera dist/
+scripts/iconos.mjs         dibuja el taijitu y lo codifica en PNG e ICO (sin dependencias)
 scripts/verificar.mjs      1 a 81, sin faltantes, duplicados ni textos vacíos
-scripts/probar.mjs         pruebas (datos, sorteo, sitio servido)
+scripts/probar.mjs         pruebas (datos, sorteo, sitio local o publicado)
 scripts/servir.mjs         servidor local con las reglas de vercel.json
 scripts/importar_epub.py   EPUB → data/capitulos.json
 scripts/contrastar.py      compara capítulos con sus páginas en unesacra.com
 vercel.json                construcción y URLs limpias
 ```
 
-El generador produce `dist/capitulo/N.html` (cada capítulo completo, legible sin JavaScript),
-`dist/index.html` (los 81 capítulos ocultos y un script en línea que muestra uno antes del
-primer pintado, sin redirecciones ni pedidos extra), `dist/404.html` y `dist/app.js`.
+El generador produce:
+
+- `dist/capitulo/N.html`: cada capítulo completo, legible sin JavaScript.
+- `dist/index.html`: los 81 capítulos dentro de un `<template>` (inerte, fuera de la página que
+  ven los buscadores) y un script en línea que inserta uno al azar antes del primer pintado,
+  sin redirecciones ni pedidos extra.
+- `dist/capitulos.html`, `dist/404.html` y `dist/app.js`.
+- `dist/sitemap.xml`, `dist/robots.txt`, `dist/favicon.ico`, `dist/icono.png`,
+  `dist/apple-touch-icon.png` y `dist/compartir.png` (imagen de las vistas previas).
 
 ## Uso local
 
@@ -73,6 +81,7 @@ Requiere Node 18 o posterior.
 ```sh
 npm test         # construye dist/ y corre las pruebas
 npm run servir   # construye y sirve en http://localhost:4173
+node scripts/probar.mjs https://taoalazar.vercel.app   # prueba el sitio publicado
 ```
 
 ## Publicar en Vercel (plan gratuito)
@@ -84,8 +93,27 @@ npm run servir   # construye y sirve en http://localhost:4173
 
 O desde la línea de comandos: `vercel` (vista previa) y `vercel --prod`.
 
-En Vercel, la etiqueta canónica de cada capítulo usa el dominio de producción
-(`VERCEL_PROJECT_PRODUCTION_URL`). Para fijar otro: variable `SITIO_URL=https://ejemplo.org`.
+Las URL canónicas, `og:url`, el sitemap y robots usan el dominio de producción
+(`VERCEL_PROJECT_PRODUCTION_URL`; si se agrega un dominio propio, pasa a usarse solo). Fuera de
+Vercel se usa `https://taoalazar.vercel.app`. Para fijar otro: variable `SITIO_URL=https://ejemplo.org`.
+
+## SEO
+
+- Títulos y descripciones propios por página: «Tao Te King, capítulo 45 · Lao-Tse» y el
+  comienzo del capítulo; la portada tiene un título fijo (el sorteo no lo cambia).
+- URL canónica y Open Graph en todas las páginas; imagen para compartir de 600 × 600.
+- Datos estructurados: `WebSite` en la portada y `Chapter` (dentro de un `Book`) con
+  `BreadcrumbList` en cada capítulo: autor, licencia y URL de origen.
+- `sitemap.xml` con la portada, el índice y los 81 capítulos; `robots.txt` lo indica.
+- Índice `/capitulos`, enlazado desde el pie de todas las páginas: cada capítulo queda a dos
+  clics de cualquier página.
+- Favicon en PNG e ICO (Google no acepta SVG). La 404 lleva `noindex`.
+
+Pasos que dependen de la cuenta del dueño del sitio:
+
+1. Google Search Console: agregar la propiedad, verificarla y enviar `/sitemap.xml`.
+2. Bing Webmaster Tools: importar la propiedad desde Search Console.
+3. Con dominio propio: asignarlo en Vercel y redirigir `taoalazar.vercel.app` hacia él.
 
 ## Actualizar el texto
 

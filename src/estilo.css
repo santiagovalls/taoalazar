@@ -130,6 +130,46 @@ h1 {
   color: var(--tenue);
 }
 
+.sitio a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 0.25em;
+}
+.sitio a:hover { color: var(--tinta); }
+
+/* Índice: número y primer verso de cada capítulo. */
+.indice {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.95em;
+}
+
+.indice a {
+  display: flex;
+  gap: 0.9em;
+  padding: 0.55em 0;
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta);
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.indice .n {
+  flex: none;
+  min-width: 1.6em;
+  text-align: right;
+  color: var(--tenue);
+  font-variant-numeric: tabular-nums;
+}
+
+.indice a:hover .incipit {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
 .sin-js { font-size: 0.9em; color: var(--tenue); }
 .sin-js a { color: var(--acento); }
 

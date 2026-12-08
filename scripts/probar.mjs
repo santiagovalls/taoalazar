@@ -1,5 +1,7 @@
-// Pruebas: datos, sorteo uniforme y el sitio generado servido con las reglas de vercel.json.
-// Uso: npm test   (construye dist/ y luego corre esto)
+// Pruebas: datos, sorteo uniforme y el sitio generado.
+// Uso:
+//   npm test                                         construye dist/ y lo prueba con servir.mjs
+//   node scripts/probar.mjs https://taoalazar.vercel.app   prueba el sitio publicado
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,6 +16,7 @@ let pruebas = 0;
 const prueba = async (nombre, fn) => { await fn(); pruebas++; console.log('✓ ' + nombre); };
 
 const datos = leerDatos();
+const remoto = process.argv[2] ? process.argv[2].replace(/\/+$/, '') : null;
 
 await prueba('datos: capítulos 1 a 81 sin faltantes, duplicados ni textos vacíos', () => {
   assert.deepEqual(verificar(datos), []);
@@ -66,76 +69,174 @@ await prueba('sorteo: «Leer otro» nunca repite el actual y reparte parejo entr
   }
 });
 
-// Sitio servido localmente con las reglas de vercel.json.
-const servidor = crearServidor();
-await new Promise((ok) => servidor.listen(0, ok));
-const base = `http://localhost:${servidor.address().port}`;
+// Sitio: el publicado (si se pasó una URL) o dist/ servido con las reglas de vercel.json.
+const servidor = remoto ? null : crearServidor();
+if (servidor) await new Promise((ok) => servidor.listen(0, ok));
+const base = remoto || `http://localhost:${servidor.address().port}`;
 const pedir = (ruta) => fetch(base + ruta, { redirect: 'manual' });
+const texto = async (ruta, estado = 200) => {
+  const r = await pedir(ruta);
+  assert.equal(r.status, estado, ruta);
+  return r.text();
+};
+const canonicaDe = (html) => (html.match(/<link rel="canonical" href="([^"]+)">/) || [])[1];
+const jsonLdDe = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+const PIE = '<footer class="sitio"><a href="/capitulos">Los 81 capítulos</a> · Un proyecto de InnerLight Software</footer>';
+const dimensionesPng = (b) => [b.readUInt32BE(16), b.readUInt32BE(20)];
+const esPng = (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+let dominio;
 
 try {
-  await prueba('sitio: /capitulo/1 a /capitulo/81 responden 200 con su texto completo y créditos', async () => {
-    for (const c of datos.capitulos) {
-      const r = await pedir(`/capitulo/${c.numero}`);
-      assert.equal(r.status, 200, `/capitulo/${c.numero}`);
-      const html = await r.text();
-      assert.ok(html.includes(`<title>Capítulo ${c.numero} · Tao Te King</title>`));
-      assert.ok(html.includes(`Capítulo ${c.numero}</h1>`));
-      for (const verso of c.estrofas.flat()) assert.ok(html.includes(esc(verso)), `cap. ${c.numero}: falta «${verso}»`);
-      const poema = html.match(/<div class="poema">([\s\S]*?)<\/div>/)[1];
-      assert.equal((poema.match(/<p[ >]/g) || []).length, c.estrofas.length, `cap. ${c.numero}: estrofas`);
-      assert.equal((poema.match(/<span>/g) || []).length,
-        c.estrofas.filter((e) => e.length > 1).reduce((s, e) => s + e.length, 0), `cap. ${c.numero}: versos`);
-      assert.ok(html.includes(`href="${c.fuente}"`), 'enlace al capítulo fuente');
-      assert.ok(html.includes('Une Sacra (<a href="https://unesacra.com/">unesacra.com</a>)'));
-      assert.ok(html.includes('https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es'));
-      assert.ok(html.includes(esc(c.edicion)));
-      assert.ok(html.includes('Adaptación de formato'));
-      assert.ok(!html.includes(' hidden>\n<h1'), 'el capítulo no debe estar oculto');
-    }
+  await prueba('portada: título fijo, canónica, WebSite y los 81 capítulos en un <template>', async () => {
+    const html = await texto('/');
+    assert.ok(html.includes('<title>Tao Te King al azar · un capítulo de Lao-Tse en español</title>'));
+    dominio = canonicaDe(html).replace(/\/$/, '');
+    assert.match(dominio, /^https:\/\/[^/]+$/);
+    assert.ok(html.includes(`<meta property="og:url" content="${dominio}/">`));
+    assert.ok(html.includes('<meta property="og:type" content="website">'));
+    const [sitio] = jsonLdDe(html);
+    assert.equal(sitio['@type'], 'WebSite');
+    assert.equal(sitio.url, dominio + '/');
+    assert.equal(sitio.publisher.name, 'InnerLight Software');
+    assert.equal(html.split(PIE).length - 1, 1, 'pie del sitio');
+    const plantilla = html.match(/<template id="capitulos">([\s\S]*?)<\/template>/)[1];
+    assert.equal((plantilla.match(/<article class="capitulo" id="capitulo-\d+" data-numero="\d+">/g) || []).length, TOTAL);
+    assert.equal(html.split('<article').length - 1, TOTAL, 'no debe haber capítulos fuera del <template>');
+    assert.ok(!/document\.title/.test(html), 'el sorteo no debe cambiar el título');
   });
 
-  await prueba('sitio: variantes de URL redirigen a la permanente (308)', async () => {
-    for (const [ruta, destino] of [['/capitulo/45/', '/capitulo/45'], ['/capitulo/45.html', '/capitulo/45'], ['/index.html', '/']]) {
-      const r = await pedir(ruta);
-      assert.equal(r.status, 308, ruta);
-      assert.equal(r.headers.get('location'), destino, ruta);
-    }
-  });
-
-  await prueba('sitio: capítulos inexistentes dan 404 con la página propia', async () => {
-    for (const ruta of ['/capitulo/0', '/capitulo/82', '/capitulo/abc', '/capitulo', '/capitulos/1']) {
-      const r = await pedir(ruta);
-      assert.equal(r.status, 404, ruta);
-      assert.ok((await r.text()).includes('Esta página no existe'));
-    }
-  });
-
-  await prueba('portada: trae los 81 capítulos ocultos y el script muestra exactamente uno', async () => {
-    const r = await pedir('/');
-    assert.equal(r.status, 200);
-    const html = await r.text();
-    assert.equal((html.match(/<article class="capitulo" id="capitulo-\d+" data-numero="\d+" hidden>/g) || []).length, TOTAL);
+  await prueba('portada: el script inserta exactamente un capítulo al azar (2000 aperturas)', async () => {
+    const html = await texto('/');
     const script = html.match(/<script>\n([\s\S]*?)<\/script>/)[1];
     const vistos = new Set();
     for (let i = 0; i < 2000; i++) {
-      const elementos = {};
-      const documento = { title: '', getElementById: (id) => (elementos[id] = { hidden: true }) };
+      const insertados = [];
+      const plantilla = {
+        content: { querySelector: (sel) => ({ sel }) },
+        parentNode: { insertBefore: (nodo, ref) => { assert.equal(ref, plantilla); insertados.push(nodo); } },
+      };
+      const documento = {
+        getElementById: (id) => (assert.equal(id, 'capitulos'), plantilla),
+        importNode: (nodo, profundo) => (assert.equal(profundo, true), nodo),
+      };
       vm.runInNewContext(script, { document: documento, history: {}, crypto: webcrypto, Uint32Array, Math });
-      const ids = Object.keys(elementos);
-      assert.equal(ids.length, 1);
-      const n = Number(ids[0].replace('capitulo-', ''));
-      assert.ok(n >= 1 && n <= TOTAL && elementos[ids[0]].hidden === false);
-      assert.equal(documento.title, `Capítulo ${n} · Tao Te King`);
+      assert.equal(insertados.length, 1);
+      const n = Number(insertados[0].sel.replace('#capitulo-', ''));
+      assert.ok(Number.isInteger(n) && n >= 1 && n <= TOTAL);
       vistos.add(n);
     }
     assert.equal(vistos.size, TOTAL, 'en 2000 aperturas deberían aparecer los 81');
   });
 
-  await prueba('sitio: «Un proyecto de InnerLigth Software» aparece una vez en cada página', async () => {
-    const pie = '<footer class="sitio">Un proyecto de InnerLigth Software</footer>';
-    for (const ruta of ['/', '/capitulo/999', ...datos.capitulos.map((c) => `/capitulo/${c.numero}`)]) {
-      const html = await (await pedir(ruta)).text();
-      assert.equal(html.split(pie).length - 1, 1, ruta);
+  await prueba('capítulos: /capitulo/1 a /capitulo/81 con texto completo, créditos, metadatos y JSON-LD', async () => {
+    for (const c of datos.capitulos) {
+      const ruta = `/capitulo/${c.numero}`;
+      const html = await texto(ruta);
+      const titulo = `Tao Te King, capítulo ${c.numero} · Lao-Tse`;
+      assert.ok(html.includes(`<title>${titulo}</title>`), ruta);
+      assert.ok(titulo.length <= 60);
+      const descripcion = html.match(/<meta name="description" content="([^"]*)">/)[1];
+      assert.ok(descripcion.startsWith(`Capítulo ${c.numero} del Tao Te King, de Lao-Tse, en español: «`), ruta);
+      assert.ok(descripcion.length <= 160, `${ruta}: descripción de ${descripcion.length}`);
+      assert.equal(canonicaDe(html), dominio + ruta);
+      assert.ok(html.includes(`<meta property="og:url" content="${dominio}${ruta}">`));
+      assert.ok(html.includes(`Capítulo ${c.numero}</h1>`));
+
+      const poema = html.match(/<div class="poema">([\s\S]*?)<\/div>/)[1];
+      assert.equal((poema.match(/<p[ >]/g) || []).length, c.estrofas.length, `${ruta}: estrofas`);
+      assert.equal((poema.match(/<span>/g) || []).length,
+        c.estrofas.filter((e) => e.length > 1).reduce((s, e) => s + e.length, 0), `${ruta}: versos`);
+      for (const verso of c.estrofas.flat()) assert.ok(poema.includes(esc(verso)), `${ruta}: falta «${verso}»`);
+
+      assert.ok(html.includes(`href="${c.fuente}"`), 'enlace al capítulo fuente');
+      assert.ok(html.includes('Une Sacra (<a href="https://unesacra.com/">unesacra.com</a>)'));
+      assert.ok(html.includes('https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es'));
+      assert.ok(html.includes(esc(c.edicion)));
+      assert.ok(html.includes('Adaptación de formato'));
+      assert.equal(html.split(PIE).length - 1, 1, `${ruta}: pie del sitio`);
+
+      const [ld] = jsonLdDe(html);
+      const [capitulo, migas] = ld['@graph'];
+      assert.equal(capitulo['@type'], 'Chapter');
+      assert.equal(capitulo.position, c.numero);
+      assert.equal(capitulo.url, dominio + ruta);
+      assert.equal(capitulo.isBasedOn, c.fuente);
+      assert.equal(capitulo.license, 'https://creativecommons.org/licenses/by-nc-sa/4.0/');
+      assert.equal(capitulo.isPartOf.author.name, 'Lao-Tse');
+      assert.equal(migas['@type'], 'BreadcrumbList');
+      assert.equal(migas.itemListElement[0].item, dominio + '/capitulos');
+      assert.equal(migas.itemListElement.at(-1).item, dominio + ruta);
+    }
+  });
+
+  await prueba('índice: /capitulos enlaza los 81 capítulos en orden, con su primer verso', async () => {
+    const html = await texto('/capitulos');
+    assert.ok(html.includes('<title>Tao Te King: los 81 capítulos en español · Lao-Tse</title>'));
+    assert.equal(canonicaDe(html), dominio + '/capitulos');
+    const enlaces = [...html.matchAll(/<li><a href="\/capitulo\/(\d+)"><span class="n">(\d+)<\/span> <span class="incipit">([^<]+)<\/span><\/a><\/li>/g)];
+    assert.deepEqual(enlaces.map((m) => Number(m[1])), datos.capitulos.map((c) => c.numero));
+    for (const [, n, numero, incipit] of enlaces) {
+      assert.equal(n, numero);
+      const primero = esc(datos.capitulos[n - 1].estrofas[0][0]);
+      assert.ok(primero.startsWith(incipit.replace(/…$/, '')), `capítulo ${n}: «${incipit}»`);
+    }
+    assert.equal(html.split(PIE).length - 1, 1);
+  });
+
+  await prueba('íconos e imagen para compartir: PNG/ICO del tamaño declarado y enlazados en cada página', async () => {
+    const binario = async (ruta, tipo) => {
+      const r = await pedir(ruta);
+      assert.equal(r.status, 200, ruta);
+      assert.match(r.headers.get('content-type'), tipo, ruta);
+      return Buffer.from(await r.arrayBuffer());
+    };
+    for (const [ruta, lado] of [['/icono.png', 192], ['/apple-touch-icon.png', 180], ['/compartir.png', 600]]) {
+      const png = await binario(ruta, /image\/png/);
+      assert.ok(esPng(png), ruta);
+      assert.deepEqual(dimensionesPng(png), [lado, lado], ruta);
+    }
+    const ico = await binario('/favicon.ico', /icon/);
+    assert.deepEqual([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4), ico[6], ico[7]], [0, 1, 1, 48, 48]);
+    const png = ico.subarray(ico.readUInt32LE(18));
+    assert.ok(esPng(png) && png.length === ico.readUInt32LE(14));
+    assert.deepEqual(dimensionesPng(png), [48, 48]);
+
+    for (const ruta of ['/', '/capitulos', '/capitulo/1', '/capitulo/81']) {
+      const html = await texto(ruta);
+      assert.ok(html.includes('<link rel="icon" href="/favicon.ico" sizes="48x48">'), ruta);
+      assert.ok(html.includes('<link rel="icon" href="/icono.png" type="image/png" sizes="192x192">'), ruta);
+      assert.ok(html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png">'), ruta);
+      assert.ok(html.includes(`<meta property="og:image" content="${dominio}/compartir.png">`), ruta);
+    }
+  });
+
+  await prueba('sitemap y robots: 83 URL que coinciden con las canónicas y responden 200', async () => {
+    const xml = await texto('/sitemap.xml');
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const esperadas = ['/', '/capitulos', ...datos.capitulos.map((c) => `/capitulo/${c.numero}`)].map((r) => dominio + r);
+    assert.deepEqual(locs, esperadas);
+    for (const loc of locs) {
+      const html = await texto(loc.slice(dominio.length));
+      assert.equal(canonicaDe(html), loc);
+    }
+    const robots = await texto('/robots.txt');
+    assert.ok(robots.includes('User-agent: *') && robots.includes('Allow: /'));
+    assert.ok(robots.includes(`Sitemap: ${dominio}/sitemap.xml`));
+  });
+
+  await prueba('rutas: variantes de URL redirigen a la permanente (308)', async () => {
+    for (const [ruta, destino] of [['/capitulo/45/', '/capitulo/45'], ['/capitulo/45.html', '/capitulo/45'], ['/index.html', '/']]) {
+      const r = await pedir(ruta);
+      assert.equal(r.status, 308, ruta);
+      assert.equal(new URL(r.headers.get('location'), base).pathname, destino, ruta);
+    }
+  });
+
+  await prueba('rutas: capítulos inexistentes dan 404 con la página propia y noindex', async () => {
+    for (const ruta of ['/capitulo/0', '/capitulo/82', '/capitulo/abc', '/capitulo', '/capitulos/1']) {
+      const html = await texto(ruta, 404);
+      assert.ok(html.includes('Esta página no existe'), ruta);
+      assert.ok(html.includes('<meta name="robots" content="noindex">'), ruta);
     }
   });
 
@@ -147,8 +248,17 @@ try {
     new vm.Script(codigo);
     assert.ok(codigo.includes('var TOTAL = 81;'));
   });
+
+  if (remoto) {
+    await prueba('producción: sin x-robots-tag noindex', async () => {
+      for (const ruta of ['/', '/capitulo/45', '/sitemap.xml']) {
+        const r = await pedir(ruta);
+        assert.ok(!/noindex/i.test(r.headers.get('x-robots-tag') || ''), ruta);
+      }
+    });
+  }
 } finally {
-  servidor.close();
+  if (servidor) servidor.close();
 }
 
-console.log(`\n${pruebas} pruebas superadas.`);
+console.log(`\n${pruebas} pruebas superadas${remoto ? ` contra ${remoto}` : ''}.`);
