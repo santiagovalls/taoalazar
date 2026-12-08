@@ -1,0 +1,148 @@
+:root {
+  --papel: #f9f6ef;
+  --tinta: #1e1b17;
+  --tenue: #655c50;
+  --linea: #e2d9c8;
+  --acento: #8a3a2a;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papel: #161411;
+    --tinta: #e8e2d6;
+    --tenue: #a89e8f;
+    --linea: #353029;
+    --acento: #e2a792;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--papel);
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, Georgia, "Noto Serif", "DejaVu Serif", serif;
+  font-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.3125rem);
+  line-height: 1.65;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+main {
+  max-width: 32em;
+  margin: 0 auto;
+  padding: clamp(1.75rem, 6vh, 4.5rem) max(1.25rem, env(safe-area-inset-right)) 3rem max(1.25rem, env(safe-area-inset-left));
+}
+
+h1 {
+  margin: 0 0 2em;
+  font-size: 0.72em;
+  font-weight: normal;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--tenue);
+}
+
+.poema p {
+  margin: 0 0 1.3em;
+  overflow-wrap: break-word;
+}
+
+/* Cada verso es una línea propia; si no entra, la continuación queda sangrada.
+   Los <br> conservan los cortes de verso sin estilos (modo lectura, buscadores). */
+.poema .verso span {
+  display: block;
+  padding-left: 1.25em;
+  text-indent: -1.25em;
+}
+.poema .verso br { display: none; }
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75em;
+  margin-top: 2.4em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--linea);
+  font-size: 0.86em;
+}
+
+.accion {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.accion:hover { text-decoration-color: currentColor; }
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.aviso {
+  min-height: 1.5em;
+  margin: 0.1em 0 0;
+  font-size: 0.8em;
+  color: var(--tenue);
+  overflow-wrap: anywhere;
+}
+
+.credito {
+  margin-top: 2.2em;
+  font-size: 0.72em;
+  line-height: 1.55;
+  color: var(--tenue);
+}
+
+.credito p { margin: 0 0 0.7em; }
+.credito a { color: inherit; text-underline-offset: 0.18em; }
+.credito a:hover { color: var(--tinta); }
+
+/* Pie del sitio: hace eco del encabezado y queda aparte del crédito del texto. */
+.sitio {
+  margin-top: 3em;
+  font-size: 0.66em;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--tenue);
+}
+
+.sin-js { font-size: 0.9em; color: var(--tenue); }
+.sin-js a { color: var(--acento); }
+
+::selection { background: color-mix(in srgb, var(--acento) 22%, transparent); }
+
+@view-transition { navigation: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
+@media print {
+  :root { --papel: #fff; --tinta: #000; --tenue: #444; }
+  .acciones, .aviso { display: none; }
+  main { max-width: none; padding: 0; }
+}

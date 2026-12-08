@@ -1,0 +1,16 @@
+{
+  "name": "tao-al-azar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Un capítulo del Tao Te King en castellano, al azar. Sitio estático sin dependencias.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/construir.mjs",
+    "verificar": "node scripts/verificar.mjs",
+    "test": "node scripts/construir.mjs && node scripts/probar.mjs",
+    "servir": "node scripts/construir.mjs && node scripts/servir.mjs"
+  }
+}
