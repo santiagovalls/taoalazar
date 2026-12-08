@@ -47,7 +47,8 @@ const sorteo = leer('src/sorteo.js').trim();
 const appFuente = leer('src/app.js').trim();
 const DECLARACION = 'var TOTAL = __TOTAL__;';
 if (appFuente.split(DECLARACION).length !== 2) throw new Error(`src/app.js debe contener una vez «${DECLARACION}»`);
-const app = `(function () {\n'use strict';\n\n${sorteo}\n\n${appFuente.replace(DECLARACION, `var TOTAL = ${TOTAL};`)}\n})();\n`;
+const guino = leer('src/guino.js').trim();
+const app = `(function () {\n'use strict';\n\n${sorteo}\n\n${guino}\n\n${appFuente.replace(DECLARACION, `var TOTAL = ${TOTAL};`)}\n})();\n`;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const jsonLd = (objeto) => `<script type="application/ld+json">${JSON.stringify(objeto).replace(/</g, '\\u003c')}</script>`;

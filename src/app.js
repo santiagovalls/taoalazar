@@ -1,5 +1,5 @@
-// Acciones bajo cada capítulo: «Leer otro capítulo» y «Copiar enlace».
-// El generador antepone src/sorteo.js y pone en TOTAL la cantidad de capítulos.
+// Acciones bajo cada capítulo («Leer otro capítulo» y «Copiar enlace») y guiño al azar.
+// El generador antepone src/sorteo.js y src/guino.js, y pone en TOTAL la cantidad de capítulos.
 
 var TOTAL = __TOTAL__;
 
@@ -66,3 +66,58 @@ document.addEventListener('click', function (evento) {
 Array.prototype.forEach.call(document.querySelectorAll('[data-accion="copiar"]'), function (b) {
   b.hidden = false;
 });
+
+// Guiño al azar: resalta un «párrafo» y una palabra del capítulo visible, distintos en cada
+// visita. No cambia el texto: solo envuelve en <span> o agrega una clase. Si algo falla, el
+// capítulo queda como estaba y las acciones de arriba siguen funcionando.
+function hijos(elemento, etiqueta) {
+  return Array.prototype.filter.call(elemento.children, function (h) { return h.tagName === etiqueta; });
+}
+
+function envolver(nodo, inicio, fin, clase) {
+  var rango = document.createRange();
+  rango.setStart(nodo, inicio);
+  rango.setEnd(nodo, fin);
+  var marca = document.createElement('span');
+  marca.className = clase;
+  rango.surroundContents(marca);
+}
+
+function guinoAlAzar(articulo) {
+  var poema = articulo && articulo.querySelector('.poema');
+  if (!poema) return;
+  var parrafos = hijos(poema, 'P');
+  var estrofas = parrafos.map(function (p) {
+    return p.classList.contains('verso')
+      ? hijos(p, 'SPAN').map(function (v) { return v.textContent; })
+      : [p.textContent];
+  });
+
+  // Primero el párrafo (una oración parte el nodo de texto), después las palabras candidatas.
+  var unidades = unidadesParrafo(estrofas);
+  if (unidades.length) {
+    var u = unidades[enteroAlAzar(unidades.length)];
+    var p = parrafos[u.estrofa];
+    if (u.inicio !== undefined) {
+      if (p.childNodes.length === 1 && p.firstChild.nodeType === 3) envolver(p.firstChild, u.inicio, u.fin, 'azar-parrafo');
+    } else if (u.verso !== undefined) {
+      hijos(p, 'SPAN')[u.verso].classList.add('azar-parrafo');
+    } else {
+      p.classList.add('azar-parrafo');
+    }
+  }
+
+  var candidatas = [];
+  var recorrido = document.createTreeWalker(poema, NodeFilter.SHOW_TEXT);
+  for (var nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+    palabrasDe(nodo.data).forEach(function (c) { c.nodo = nodo; candidatas.push(c); });
+  }
+  var elegida = elegirPalabra(candidatas);
+  if (elegida) envolver(elegida.nodo, elegida.inicio, elegida.fin, 'azar-palabra');
+}
+
+try {
+  guinoAlAzar(document.querySelector('main > article.capitulo'));
+} catch (e) {
+  // El guiño es un adorno: si falla, no hay nada que avisar.
+}

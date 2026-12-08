@@ -40,7 +40,11 @@ await prueba('datos: el verificador detecta faltantes, duplicados y textos vací
 // Sorteo: carga src/sorteo.js tal como se incluye en las páginas.
 const contexto = vm.createContext({ crypto: webcrypto, Uint32Array, Math });
 vm.runInContext(leer('src/sorteo.js'), contexto);
-const { sortearCapitulo, sortearOtroCapitulo } = contexto;
+vm.runInContext(leer('src/guino.js'), contexto);
+const { sortearCapitulo, sortearOtroCapitulo, palabrasDe, oracionesDe, unidadesParrafo, elegirPalabra } = contexto;
+
+// Valor crítico de χ² para p = 0,001 (aproximación de Wilson-Hilferty; sobra para k > 10).
+const chiCritico = (gl) => gl * (1 - 2 / (9 * gl) + 3.0902 * Math.sqrt(2 / (9 * gl))) ** 3;
 
 function chiCuadrado(cuentas, esperado) {
   return cuentas.reduce((s, c) => s + (c - esperado) ** 2 / esperado, 0);
@@ -66,6 +70,58 @@ await prueba('sorteo: «Leer otro» nunca repite el actual y reparte parejo entr
     assert.ok(otros.every((c) => c > 0));
     const chi = chiCuadrado(otros, 2000);
     assert.ok(chi < 123.59, `actual ${actual}: χ² = ${chi.toFixed(1)} (79 g.l., límite 123,59)`);
+  }
+});
+
+await prueba('guiño: en los 81 capítulos hay al menos 2 «párrafos» posibles (nunca todo el capítulo) y palabras', () => {
+  for (const c of datos.capitulos) {
+    const unidades = unidadesParrafo(c.estrofas);
+    assert.ok(unidades.length >= 2, `capítulo ${c.numero}: ${unidades.length} unidades`);
+    if (c.estrofas.length > 1) assert.equal(unidades.length, c.estrofas.length);
+    else if (c.estrofas[0].length > 1) assert.ok(unidades.every((u) => u.verso !== undefined && u.inicio === undefined));
+    else {
+      const texto = c.estrofas[0][0];
+      for (const u of unidades) {
+        const oracion = texto.slice(u.inicio, u.fin);
+        assert.ok(oracion.length < texto.length && oracion === oracion.trim() && /[.?!…]['"’”»)]*$/.test(oracion), `cap. ${c.numero}: «${oracion}»`);
+      }
+    }
+    const distintas = new Set(c.estrofas.flat().flatMap((l) => palabrasDe(l).map((p) => p.clave)));
+    assert.ok(distintas.size >= 10, `capítulo ${c.numero}: ${distintas.size} palabras`);
+  }
+  assert.equal(unidadesParrafo([['Una sola oración, sin más.']]).length, 0, 'con una sola unidad no se resalta nada');
+});
+
+await prueba('guiño: oraciones de los capítulos en prosa de un solo párrafo (11 y 24)', () => {
+  for (const n of [11, 24]) {
+    const texto = datos.capitulos[n - 1].estrofas[0][0];
+    const oraciones = oracionesDe(texto);
+    assert.equal(oraciones.length, 4, `capítulo ${n}`);
+    assert.equal(oraciones.map((o) => texto.slice(o.inicio, o.fin)).join(' '), texto, `capítulo ${n}: las oraciones reconstruyen el texto`);
+  }
+});
+
+await prueba('guiño: palabras con contenido, sin artículos, preposiciones ni conjunciones', () => {
+  const claves = (t) => Array.from(palabrasDe(t), (p) => p.clave); // arreglo de este contexto, no del vm
+  assert.deepEqual(claves('El Tao que puede ser recorrido no es el Tao duradero e inmutable.'), ['tao', 'recorrido', 'tao', 'duradero', 'inmutable']);
+  assert.deepEqual(claves('Así él, más que nadie, sí sabe qué hacer; y todas las cosas vuelven a su raíz.'), ['nadie', 'sabe', 'hacer', 'cosas', 'vuelven', 'raíz']);
+  const p = palabrasDe('(Concebido como) sin nombre')[0];
+  assert.deepEqual([p.clave, p.inicio, p.fin], ['concebido', 1, 10]);
+});
+
+await prueba('guiño: cada palabra distinta del capítulo con igual probabilidad (χ²)', () => {
+  for (const n of [1, 45, 71]) {
+    const candidatas = datos.capitulos[n - 1].estrofas.flat().flatMap((l, i) => palabrasDe(l).map((p) => ({ ...p, linea: i })));
+    const claves = [...new Set(candidatas.map((c) => c.clave))];
+    const cuentas = Object.fromEntries(claves.map((k) => [k, 0]));
+    const porTirada = 3000;
+    for (let i = 0; i < claves.length * porTirada; i++) {
+      const elegida = elegirPalabra(candidatas);
+      assert.ok(candidatas.includes(elegida));
+      cuentas[elegida.clave]++;
+    }
+    const chi = chiCuadrado(Object.values(cuentas), porTirada);
+    assert.ok(chi < chiCritico(claves.length - 1), `capítulo ${n}: χ² = ${chi.toFixed(1)} con ${claves.length - 1} g.l.`);
   }
 });
 

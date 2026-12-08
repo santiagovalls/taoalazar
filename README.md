@@ -5,6 +5,14 @@ aparece un capítulo del Tao Te King en castellano, elegido al azar entre los 81
 probabilidad. Cada capítulo tiene además una dirección fija: `/capitulo/1` … `/capitulo/81`,
 y `/capitulos` es el índice de los 81 con su primer verso.
 
+Guiño al azar: cada vez que se muestra un capítulo, una palabra y un «párrafo» se resaltan
+con dos fondos suaves (ámbar y verde jade), distintos en cada visita y sin ningún texto que
+lo explique. El párrafo es una estrofa; si el capítulo tiene una sola, un verso (6, 21, 68);
+si es un único párrafo en prosa, una oración (11, 24). La palabra se elige entre las que
+tienen contenido (sin artículos, preposiciones, conjunciones ni pronombres), todas con la
+misma probabilidad. Solo lo hace JavaScript en el navegador: el HTML, el texto y lo que leen
+los buscadores no cambian.
+
 Sin base de datos, sin claves de API, sin dependencias, sin servicios pagos ni pedidos a
 terceros: las páginas no cargan fuentes, imágenes ni scripts externos.
 
@@ -53,7 +61,8 @@ una lista de un solo elemento.
 data/capitulos.json        los 81 capítulos (fuente de verdad del sitio)
 src/estilo.css             estilos (se incrustan en cada página)
 src/sorteo.js              sorteo uniforme (crypto.getRandomValues con rechazo)
-src/app.js                 «Leer otro capítulo» y «Copiar enlace»
+src/guino.js               guiño al azar: palabras con contenido, oraciones y unidades de «párrafo»
+src/app.js                 «Leer otro capítulo», «Copiar enlace» y aplicación del guiño
 scripts/construir.mjs      genera dist/
 scripts/iconos.mjs         dibuja el taijitu y lo codifica en PNG e ICO (sin dependencias)
 scripts/verificar.mjs      1 a 81, sin faltantes, duplicados ni textos vacíos

@@ -4,6 +4,8 @@
   --tenue: #655c50;
   --linea: #e2d9c8;
   --acento: #8a3a2a;
+  --azar-parrafo: #dfe8d9;
+  --azar-palabra: #f0d68a;
   color-scheme: light dark;
 }
 
@@ -14,6 +16,8 @@
     --tenue: #a89e8f;
     --linea: #353029;
     --acento: #e2a792;
+    --azar-parrafo: #1f2b23;
+    --azar-palabra: #57461a;
   }
 }
 
@@ -60,12 +64,50 @@ h1 {
 
 /* Cada verso es una línea propia; si no entra, la continuación queda sangrada.
    Los <br> conservan los cortes de verso sin estilos (modo lectura, buscadores). */
-.poema .verso span {
+.poema .verso > span {
   display: block;
   padding-left: 1.25em;
   text-indent: -1.25em;
 }
 .poema .verso br { display: none; }
+
+/* Guiño al azar: un «párrafo» y una palabra, resaltados por app.js en cada visita.
+   Solo fondo y sombra del mismo color (sin relleno ni márgenes): el texto no se mueve. */
+.poema p.azar-parrafo {
+  background-color: var(--azar-parrafo);
+  box-shadow: 0 0 0 0.45em var(--azar-parrafo);
+  border-radius: 1px;
+}
+
+.poema .verso > span.azar-parrafo,
+.poema p:not(.verso) > span.azar-parrafo {
+  background-color: var(--azar-parrafo);
+  box-shadow: -0.3em 0 0 var(--azar-parrafo), 0.3em 0 0 var(--azar-parrafo);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.poema .azar-palabra {
+  background-color: var(--azar-palabra);
+  box-shadow: -0.12em 0 0 var(--azar-palabra), 0.12em 0 0 var(--azar-palabra);
+  border-radius: 0.12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.poema .azar-parrafo,
+.poema .azar-palabra {
+  animation: azar-aparece 1.8s ease-out 0.7s both;
+}
+
+@keyframes azar-aparece {
+  from { background-color: transparent; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poema .azar-parrafo,
+  .poema .azar-palabra { animation: none; }
+}
 
 .acciones {
   display: flex;
