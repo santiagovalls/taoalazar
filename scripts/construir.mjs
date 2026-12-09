@@ -160,7 +160,13 @@ function pagina({ titulo, descripcion, ruta, tipo = 'article', estructurados, in
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
     `<style>\n${css}\n</style>`,
     '<script src="/app.js" defer></script>',
-    process.env.VERCEL_ENV === 'production' ? '<script defer src="/_vercel/insights/script.js"></script>' : null,
+    process.env.VERCEL_ENV === 'production' ? `<script defer src="/_vercel/insights/script.js"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WZW2414JLY"></script>
+<script>window.dataLayer = window.dataLayer || [];
+function gtag() { window.dataLayer.push(arguments); }
+gtag('js', new Date());
+gtag('config', 'G-WZW2414JLY', { allow_google_signals: false, allow_ad_personalization_signals: false });
+</script>` : null,
     estructurados ? jsonLd(estructurados) : null,
   ].filter(Boolean);
   return `<!DOCTYPE html>
