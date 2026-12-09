@@ -160,6 +160,7 @@ function pagina({ titulo, descripcion, ruta, tipo = 'article', estructurados, in
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
     `<style>\n${css}\n</style>`,
     '<script src="/app.js" defer></script>',
+    process.env.VERCEL_ENV === 'production' ? '<script defer src="/_vercel/insights/script.js"></script>' : null,
     estructurados ? jsonLd(estructurados) : null,
   ].filter(Boolean);
   return `<!DOCTYPE html>
