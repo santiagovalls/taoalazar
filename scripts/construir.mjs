@@ -202,7 +202,7 @@ for (const c of capitulos) {
 // Portada: los 81 capítulos van en un <template> (inerte: no forma parte de la página que
 // indexan los buscadores) y un script síncrono, justo después, inserta uno al azar antes del
 // primer pintado. Sin pedidos extra ni redirecciones. El título no cambia con el sorteo.
-const descripcionPortada = `Cada visita abre el ${NOMBRE} de ${datos.autor} por una página distinta: uno de sus ${TOTAL} capítulos, completo y en español, elegido al azar.`;
+const descripcionPortada = `Cada visita abre al azar un capítulo del ${NOMBRE} en español y destaca un párrafo y una palabra para invitarte a meditar.`;
 writeFileSync(join(salida, 'index.html'), pagina({
   titulo: `${SITIO} · un capítulo de ${datos.autor} en español`,
   descripcion: descripcionPortada,
@@ -230,7 +230,8 @@ var elegido = plantilla.content.querySelector('#capitulo-' + sortearCapitulo(${T
 plantilla.parentNode.insertBefore(document.importNode(elegido, true), plantilla);
 })();
 </script>
-<noscript><p class="sin-js">Para sortear un capítulo hace falta JavaScript. <a href="/capitulo/1">Leer el capítulo 1</a>.</p></noscript>`,
+<noscript><p class="sin-js">Para sortear un capítulo hace falta JavaScript. <a href="/capitulo/1">Leer el capítulo 1</a>.</p></noscript>
+<p class="credito">${esc(descripcionPortada)}</p>`,
 }));
 
 writeFileSync(join(salida, 'capitulos.html'), pagina({
