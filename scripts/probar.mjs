@@ -145,7 +145,9 @@ let dominio;
 try {
   await prueba('portada: título fijo, canónica, WebSite y los 81 capítulos en un <template>', async () => {
     const html = await texto('/');
-    assert.ok(html.includes('<title>Tao Te King al azar · un capítulo de Lao-Tse en español</title>'));
+    const titulo = 'Tao al Azar — Dejá que el Tao te encuentre';
+    assert.ok(html.includes(`<title>${titulo}</title>`));
+    assert.ok(html.includes(`<meta property="og:title" content="${titulo}">`));
     dominio = canonicaDe(html).replace(/\/$/, '');
     assert.match(dominio, /^https:\/\/[^/]+$/);
     assert.ok(html.includes(`<meta property="og:url" content="${dominio}/">`));
