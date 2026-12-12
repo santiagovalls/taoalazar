@@ -30,7 +30,7 @@ if (errores.length) {
 const capitulos = datos.capitulos;
 const TOTAL = capitulos.length;
 const NOMBRE = 'Tao Te King';
-const SITIO = 'Tao Te King al azar'; // nombre del sitio (og:site_name y WebSite)
+const SITIO = 'Tao al Azar'; // nombre del sitio (og:site_name y WebSite)
 const AUTORIA = 'InnerLight Software'; // pie del sitio («Un proyecto de …») y editor en WebSite
 const LICENCIA_DEED = datos.licencia_url + 'deed.es';
 
@@ -204,7 +204,7 @@ for (const c of capitulos) {
 // primer pintado. Sin pedidos extra ni redirecciones. El título no cambia con el sorteo.
 const descripcionPortada = `Cada visita abre al azar un capítulo del ${NOMBRE} en español y destaca un párrafo y una palabra para invitarte a meditar.`;
 writeFileSync(join(salida, 'index.html'), pagina({
-  titulo: `${SITIO} · un capítulo de ${datos.autor} en español`,
+  titulo: `${SITIO} — Dejá que el Tao te encuentre`,
   descripcion: descripcionPortada,
   ruta: '/',
   tipo: 'website',
